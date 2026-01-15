@@ -262,36 +262,167 @@ function showLoginForm(req, res, params, error = null) {
     .map(([k, v]) => `<input type="hidden" name="${k}" value="${v || ""}">`)
     .join("\n    ");
 
+  // Extract client name from client_id URL for display
+  const clientName = client_id ? new URL(client_id).hostname : "Unknown Client";
+
   res.setHeader("Content-Type", "text/html; charset=utf-8");
   res.end(`
 <!doctype html>
 <html>
   <head>
     <meta charset="utf-8" />
-    <title>OAuth Login - CIMD Server</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sign In - CIMD Auth Server</title>
     <style>
-      body { font-family: sans-serif; max-width: 400px; margin: 50px auto; padding: 20px; }
-      form { border: 1px solid #ddd; padding: 20px; border-radius: 8px; }
-      input { width: 100%; padding: 8px; margin: 8px 0; box-sizing: border-box; }
-      button { background: #007bff; color: white; padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; width: 100%; }
-      button:hover { background: #0056b3; }
-      .error { color: red; margin-bottom: 10px; }
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+      }
+      .card {
+        background: white;
+        border-radius: 16px;
+        box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+        width: 100%;
+        max-width: 400px;
+        padding: 40px;
+      }
+      .logo {
+        width: 60px;
+        height: 60px;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        border-radius: 12px;
+        margin: 0 auto 24px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .logo svg { width: 32px; height: 32px; fill: white; }
+      h1 {
+        font-size: 24px;
+        font-weight: 600;
+        color: #1a202c;
+        text-align: center;
+        margin-bottom: 8px;
+      }
+      .subtitle {
+        color: #718096;
+        text-align: center;
+        font-size: 14px;
+        margin-bottom: 32px;
+      }
+      .client-info {
+        background: #f7fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        padding: 12px 16px;
+        margin-bottom: 24px;
+        font-size: 13px;
+        color: #4a5568;
+      }
+      .client-info strong { color: #2d3748; }
+      .form-group { margin-bottom: 20px; }
+      label {
+        display: block;
+        font-size: 14px;
+        font-weight: 500;
+        color: #374151;
+        margin-bottom: 6px;
+      }
+      input[type="text"], input[type="password"] {
+        width: 100%;
+        padding: 12px 16px;
+        border: 2px solid #e2e8f0;
+        border-radius: 8px;
+        font-size: 16px;
+        transition: border-color 0.2s, box-shadow 0.2s;
+        outline: none;
+      }
+      input[type="text"]:focus, input[type="password"]:focus {
+        border-color: #667eea;
+        box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+      }
+      button {
+        width: 100%;
+        padding: 14px 24px;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border: none;
+        border-radius: 8px;
+        font-size: 16px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: transform 0.2s, box-shadow 0.2s;
+      }
+      button:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 10px 20px -10px rgba(102, 126, 234, 0.5);
+      }
+      button:active { transform: translateY(0); }
+      .error {
+        background: #fed7d7;
+        color: #c53030;
+        padding: 12px 16px;
+        border-radius: 8px;
+        margin-bottom: 20px;
+        font-size: 14px;
+        border: 1px solid #feb2b2;
+      }
+      .demo-hint {
+        margin-top: 24px;
+        padding-top: 20px;
+        border-top: 1px solid #e2e8f0;
+        text-align: center;
+        font-size: 13px;
+        color: #718096;
+      }
+      .demo-hint code {
+        background: #edf2f7;
+        padding: 2px 6px;
+        border-radius: 4px;
+        font-family: monospace;
+        color: #4a5568;
+      }
     </style>
   </head>
   <body>
-    <h1>OAuth Login</h1>
-    ${error ? `<div class="error">${error}</div>` : ""}
-    <form method="POST" action="/authorize">
-      ${hiddenFields}
-      <label>Username:</label>
-      <input type="text" name="username" required autofocus>
-      <label>Password:</label>
-      <input type="password" name="password" required>
-      <button type="submit">Login</button>
-    </form>
-    <p style="font-size: 0.9em; color: #666; margin-top: 20px;">
-      Demo credentials: <strong>admin</strong> / <strong>admin</strong>
-    </p>
+    <div class="card">
+      <div class="logo">
+        <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+          <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/>
+        </svg>
+      </div>
+      <h1>Sign In</h1>
+      <p class="subtitle">Authorize access to your account</p>
+
+      <div class="client-info">
+        <strong>${clientName}</strong> is requesting access to your account
+      </div>
+
+      ${error ? `<div class="error">${error}</div>` : ""}
+
+      <form method="POST" action="/authorize">
+        ${hiddenFields}
+        <div class="form-group">
+          <label for="username">Username</label>
+          <input type="text" id="username" name="username" required autofocus placeholder="Enter your username">
+        </div>
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input type="password" id="password" name="password" required placeholder="Enter your password">
+        </div>
+        <button type="submit">Sign In</button>
+      </form>
+
+      <div class="demo-hint">
+        Demo credentials: <code>admin</code> / <code>admin</code>
+      </div>
+    </div>
   </body>
 </html>
   `);
