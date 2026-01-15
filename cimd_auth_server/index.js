@@ -191,6 +191,20 @@ async function fetchAndValidateClientMetadata(clientIdUrl) {
     );
   }
 
+  // Validate grant_types if present (defaults to ["authorization_code"] per RFC 7591)
+  if (json.grant_types && !json.grant_types.includes("authorization_code")) {
+    throw new Error(
+      "invalid_client: client does not support authorization_code grant type"
+    );
+  }
+
+  // Validate response_types if present (defaults to ["code"] per RFC 7591)
+  if (json.response_types && !json.response_types.includes("code")) {
+    throw new Error(
+      "invalid_client: client does not support code response type"
+    );
+  }
+
   return json;
 }
 
@@ -227,6 +241,7 @@ app.get("/.well-known/oauth-authorization-server", (req, res) => {
     token_endpoint_auth_methods_supported: ["none"],
     response_types_supported: ["code"],
     grant_types_supported: ["authorization_code"],
+    code_challenge_methods_supported: ["S256"],
   });
 });
 
@@ -283,7 +298,7 @@ function showLoginForm(req, res, params, error = null) {
 }
 
 async function handleAuthorize(req, res, params) {
-  const { client_id: rawClientId, redirect_uri, response_type, state, scope, username, password } = params;
+  const { client_id: rawClientId, redirect_uri, response_type, state, scope, username, password, code_challenge, code_challenge_method } = params;
 
   try {
     if (!rawClientId) {
@@ -301,6 +316,15 @@ async function handleAuthorize(req, res, params) {
     const clientIdUrl = validateClientIdUrl(String(rawClientId));
     const metadata = await fetchAndValidateClientMetadata(clientIdUrl);
     validateRedirectUri(String(redirect_uri), metadata);
+
+    // PKCE is required for public clients (CIMD clients are always public)
+    if (!code_challenge) {
+      throw new Error("invalid_request: code_challenge is required (PKCE)");
+    }
+    // Only S256 is supported
+    if (code_challenge_method && code_challenge_method !== "S256") {
+      throw new Error("invalid_request: only S256 code_challenge_method is supported");
+    }
 
     // If this is a login POST, validate credentials
     if (req.method === "POST" && username && password) {
@@ -320,6 +344,7 @@ async function handleAuthorize(req, res, params) {
         expires_at: expiresAt,
         scope: scope || "openid",
         subject: username,
+        code_challenge: String(code_challenge),
       });
 
       // Redirect to callback with code
@@ -361,7 +386,7 @@ app.post("/authorize", async (req, res) => {
  * Token endpoint - exchanges authorization code for access token
  */
 app.post("/token", express.urlencoded({ extended: false }), (req, res) => {
-  const { grant_type, code } = req.body || {};
+  const { grant_type, code, code_verifier } = req.body || {};
 
   if (grant_type !== "authorization_code") {
     return res.status(400).json({
@@ -374,6 +399,13 @@ app.post("/token", express.urlencoded({ extended: false }), (req, res) => {
     return res.status(400).json({
       error: "invalid_request",
       error_description: "Authorization code is required",
+    });
+  }
+
+  if (!code_verifier) {
+    return res.status(400).json({
+      error: "invalid_request",
+      error_description: "code_verifier is required (PKCE)",
     });
   }
 
@@ -393,6 +425,20 @@ app.post("/token", express.urlencoded({ extended: false }), (req, res) => {
     return res.status(400).json({
       error: "invalid_grant",
       error_description: "Authorization code has expired",
+    });
+  }
+
+  // Validate PKCE code_verifier against stored code_challenge (S256)
+  const computedChallenge = crypto
+    .createHash("sha256")
+    .update(code_verifier)
+    .digest("base64url");
+
+  if (computedChallenge !== codeData.code_challenge) {
+    authorizationCodes.delete(String(code)); // Invalid attempt, delete the code
+    return res.status(400).json({
+      error: "invalid_grant",
+      error_description: "code_verifier does not match code_challenge",
     });
   }
 

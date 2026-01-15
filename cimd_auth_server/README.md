@@ -22,6 +22,13 @@ The protocol specification is described at: https://oauth.net/2/client-id-metada
     - `client_id` must match the document URL exactly
     - Shared secrets are forbidden
     - Redirect URI exact matching
+    - `grant_types` must include `authorization_code` (if present)
+    - `response_types` must include `code` (if present)
+
+- **PKCE (Proof Key for Code Exchange)**
+  - Requires PKCE for all authorization requests (public clients)
+  - Supports S256 challenge method only
+  - Validates code_verifier at token exchange
 
 - **JWT Access Tokens**
   - Issues signed JWT access tokens using RS256
@@ -93,7 +100,8 @@ Returns:
   "client_id_metadata_document_supported": true,
   "token_endpoint_auth_methods_supported": ["none"],
   "response_types_supported": ["code"],
-  "grant_types_supported": ["authorization_code"]
+  "grant_types_supported": ["authorization_code"],
+  "code_challenge_methods_supported": ["S256"]
 }
 ```
 
@@ -125,6 +133,8 @@ Parameters:
 - `client_id` (required) - HTTPS URL to client metadata document
 - `redirect_uri` (required) - Must match one in client metadata
 - `response_type` (required) - Only `code` is supported
+- `code_challenge` (required) - PKCE challenge: `BASE64URL(SHA256(code_verifier))`
+- `code_challenge_method` (optional) - Only `S256` is supported (default)
 - `state` (optional) - Echoed back in redirect
 - `scope` (optional) - Requested scopes
 
@@ -133,8 +143,9 @@ Flow:
 1. Validates `client_id` URL format
 2. Fetches and validates client metadata document
 3. Validates `redirect_uri` against registered URIs
-4. Shows login form (demo credentials: `admin` / `admin`)
-5. On successful login, redirects with authorization code
+4. Validates PKCE `code_challenge` is present
+5. Shows login form (demo credentials: `admin` / `admin`)
+6. On successful login, redirects with authorization code
 
 ### Token Endpoint
 
@@ -146,6 +157,7 @@ Parameters:
 
 - `grant_type` (required) - Only `authorization_code` supported
 - `code` (required) - Authorization code from `/authorize`
+- `code_verifier` (required) - PKCE verifier (43-128 character random string)
 
 Returns:
 
@@ -178,15 +190,20 @@ The access token is a signed JWT containing:
      │ GET /.well-known/oauth-authorization-server
      ├─────────────────────────────────────────>│
      │                                          │
-     │ { client_id_metadata_document_supported: true }
+     │ { client_id_metadata_document_supported: true,
+     │   code_challenge_methods_supported: ["S256"] }
      │<─────────────────────────────────────────┤
      │                                          │
+     │ Generate code_verifier (random string)   │
+     │ code_challenge = BASE64URL(SHA256(verifier))
+     │                                          │
      │ GET /authorize?client_id=https://...     │
+     │     &code_challenge=...&code_challenge_method=S256
      ├─────────────────────────────────────────>│
      │                                          │
      │         ┌────────────────────────────────┤
      │         │ Fetch client metadata from URL │
-     │         │ (client_id = metadata URL)     │
+     │         │ Validate PKCE code_challenge   │
      │         └────────────────────────────────┤
      │                                          │
      │ [Login form → user authenticates]        │
@@ -194,8 +211,13 @@ The access token is a signed JWT containing:
      │ Redirect with ?code=...                  │
      │<─────────────────────────────────────────┤
      │                                          │
-     │ POST /token { code: ... }                │
+     │ POST /token { code, code_verifier }      │
      ├─────────────────────────────────────────>│
+     │                                          │
+     │         ┌────────────────────────────────┤
+     │         │ Verify: SHA256(verifier) ==    │
+     │         │         stored code_challenge  │
+     │         └────────────────────────────────┤
      │                                          │
      │ { access_token: "<jwt>" }                │
      │<─────────────────────────────────────────┤
@@ -281,3 +303,11 @@ This server enforces all **MUST/MUST NOT** rules from the CIMD spec:
 - Not use shared-secret auth methods (`client_secret_*`)
 - Not include `client_secret` or `client_secret_expires_at`
 - Include `redirect_uris` array for redirect validation
+- Include `authorization_code` in `grant_types` (if `grant_types` is present)
+- Include `code` in `response_types` (if `response_types` is present)
+
+**PKCE Requirements:**
+
+- `code_challenge` is required on all authorization requests
+- Only `S256` challenge method is supported
+- `code_verifier` must be provided at token exchange
