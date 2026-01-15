@@ -15,6 +15,11 @@ A **minimal OAuth 2.0 authorization server** that implements **Dynamic Client Re
   - Returns `client_id` for use in OAuth flows
   - No client secrets (public clients only)
 
+- **PKCE Support (RFC 7636)**
+  - Proof Key for Code Exchange for public clients
+  - Supports `S256` (recommended) and `plain` methods
+  - Prevents authorization code interception attacks
+
 - **JWT Access Tokens**
   - Issues signed JWT access tokens using RS256
   - Generates ephemeral RSA key pair at startup
@@ -158,13 +163,16 @@ Parameters:
 - `response_type` (required) - Only `code` is supported
 - `state` (optional) - Echoed back in redirect
 - `scope` (optional) - Requested scopes
+- `code_challenge` (recommended) - PKCE challenge: `BASE64URL(SHA256(code_verifier))`
+- `code_challenge_method` (recommended) - `S256` (recommended) or `plain`
 
 Flow:
 
 1. Validates `client_id` is registered
 2. Validates `redirect_uri` against registered URIs
-3. Shows login form (demo credentials: `admin` / `admin`)
-4. On successful login, redirects with authorization code
+3. Stores `code_challenge` for PKCE validation (if provided)
+4. Shows login form (demo credentials: `admin` / `admin`)
+5. On successful login, redirects with authorization code
 
 ### Token Endpoint
 
@@ -176,6 +184,9 @@ Parameters:
 
 - `grant_type` (required) - Only `authorization_code` supported
 - `code` (required) - Authorization code from `/authorize`
+- `code_verifier` (required if PKCE used) - Original random string used to generate challenge
+- `client_id` (recommended) - Must match the authorization request
+- `redirect_uri` (recommended) - Must match the authorization request
 
 Returns:
 
@@ -195,6 +206,76 @@ The access token is a signed JWT containing:
 - `client_id` - Registered client ID
 - `scope` - Granted scopes
 - `exp`, `iat` - Expiration and issued-at timestamps
+
+---
+
+## PKCE (Proof Key for Code Exchange)
+
+This server supports PKCE ([RFC 7636](https://datatracker.ietf.org/doc/html/rfc7636)) to prevent authorization code interception attacks.
+
+### How PKCE Works
+
+```
+1. Client generates:
+   code_verifier  = random string (43-128 chars)
+   code_challenge = BASE64URL(SHA256(code_verifier))
+
+2. /authorize receives code_challenge (hash)
+   → Server stores it with auth code
+
+3. /token receives code_verifier (original)
+   → Server computes SHA256(code_verifier)
+   → Compares with stored code_challenge
+   → Match = issue token, No match = reject
+```
+
+### Generating PKCE Values
+
+**Bash:**
+```bash
+CODE_VERIFIER=$(openssl rand -base64 32 | tr -d '=/+' | cut -c1-43)
+CODE_CHALLENGE=$(echo -n $CODE_VERIFIER | openssl sha256 -binary | base64 | tr -d '=' | tr '/+' '_-')
+```
+
+**JavaScript:**
+```javascript
+const crypto = require('crypto');
+const codeVerifier = crypto.randomBytes(32).toString('base64url');
+const codeChallenge = crypto.createHash('sha256')
+  .update(codeVerifier).digest('base64url');
+```
+
+**Python:**
+```python
+import secrets, hashlib, base64
+code_verifier = base64.urlsafe_b64encode(secrets.token_bytes(32)).decode().rstrip('=')
+code_challenge = base64.urlsafe_b64encode(
+    hashlib.sha256(code_verifier.encode()).digest()
+).decode().rstrip('=')
+```
+
+### Example Flow with PKCE
+
+```bash
+# 1. Generate PKCE
+CODE_VERIFIER="dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
+CODE_CHALLENGE="E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
+
+# 2. Authorization request (send challenge)
+GET /authorize?
+  client_id=dcr_abc123
+  &redirect_uri=http://127.0.0.1:8080/callback
+  &response_type=code
+  &code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM
+  &code_challenge_method=S256
+
+# 3. Token request (send verifier)
+curl -X POST http://localhost:3001/token \
+  -d "grant_type=authorization_code" \
+  -d "code=AUTH_CODE_HERE" \
+  -d "code_verifier=dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk" \
+  -d "client_id=dcr_abc123"
+```
 
 ---
 

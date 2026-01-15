@@ -66,6 +66,34 @@ function generateAuthorizationCode() {
   return crypto.randomBytes(32).toString("base64url");
 }
 
+/**
+ * Validate PKCE code_verifier against stored code_challenge
+ * Uses S256 method: BASE64URL(SHA256(code_verifier)) == code_challenge
+ */
+function validatePKCE(codeVerifier, codeChallenge, challengeMethod) {
+  if (!codeChallenge) {
+    // No PKCE was used during authorization - skip validation
+    return true;
+  }
+
+  if (!codeVerifier) {
+    // PKCE was used but no verifier provided
+    return false;
+  }
+
+  if (challengeMethod === "S256" || !challengeMethod) {
+    // S256 is the default and recommended method
+    const hash = crypto.createHash("sha256").update(codeVerifier).digest();
+    const expectedChallenge = hash.toString("base64url");
+    return expectedChallenge === codeChallenge;
+  } else if (challengeMethod === "plain") {
+    // Plain method (not recommended, but supported)
+    return codeVerifier === codeChallenge;
+  }
+
+  return false;
+}
+
 // Very permissive CORS for demo/testing purposes
 app.use((req, res, next) => {
   res.header("Access-Control-Allow-Origin", "*");
@@ -89,6 +117,7 @@ app.get("/.well-known/oauth-authorization-server", (req, res) => {
     token_endpoint_auth_methods_supported: ["none"],
     response_types_supported: ["code"],
     grant_types_supported: ["authorization_code"],
+    code_challenge_methods_supported: ["S256", "plain"],  // PKCE support
   });
 });
 
@@ -218,7 +247,17 @@ function showLoginForm(req, res, params, error = null) {
 }
 
 async function handleAuthorize(req, res, params) {
-  const { client_id: clientId, redirect_uri, response_type, state, scope, username, password } = params;
+  const {
+    client_id: clientId,
+    redirect_uri,
+    response_type,
+    state,
+    scope,
+    username,
+    password,
+    code_challenge,        // PKCE: challenge sent by client
+    code_challenge_method  // PKCE: "S256" or "plain"
+  } = params;
 
   try {
     if (!clientId) {
@@ -247,13 +286,15 @@ async function handleAuthorize(req, res, params) {
       const code = generateAuthorizationCode();
       const expiresAt = Date.now() + 10 * 60 * 1000; // 10 minutes
 
-      // Store the code with associated metadata
+      // Store the code with associated metadata (including PKCE)
       authorizationCodes.set(code, {
         client_id: String(clientId),
         redirect_uri: String(redirect_uri),
         expires_at: expiresAt,
         scope: scope || "openid",
         subject: username,
+        code_challenge: code_challenge || null,              // PKCE
+        code_challenge_method: code_challenge_method || null // PKCE
       });
 
       // Redirect to callback with code
@@ -290,9 +331,17 @@ app.post("/authorize", async (req, res) => {
 
 /**
  * Token endpoint - exchanges authorization code for access token
+ * Ref: https://datatracker.ietf.org/doc/html/rfc6749#section-4.1.3
+ *    : https://datatracker.ietf.org/doc/html/rfc7636#section-4.6 (PKCE)
  */
 app.post("/token", express.urlencoded({ extended: false }), (req, res) => {
-  const { grant_type, code } = req.body || {};
+  const {
+    grant_type,
+    code,
+    code_verifier,  // PKCE: proof that client created the challenge
+    client_id,      // Must match the code's client_id
+    redirect_uri    // Must match the code's redirect_uri
+  } = req.body || {};
 
   if (grant_type !== "authorization_code") {
     return res.status(400).json({
@@ -324,6 +373,30 @@ app.post("/token", express.urlencoded({ extended: false }), (req, res) => {
     return res.status(400).json({
       error: "invalid_grant",
       error_description: "Authorization code has expired",
+    });
+  }
+
+  // Validate client_id matches (if provided)
+  if (client_id && client_id !== codeData.client_id) {
+    return res.status(400).json({
+      error: "invalid_grant",
+      error_description: "client_id does not match the authorization request",
+    });
+  }
+
+  // Validate redirect_uri matches (if provided)
+  if (redirect_uri && redirect_uri !== codeData.redirect_uri) {
+    return res.status(400).json({
+      error: "invalid_grant",
+      error_description: "redirect_uri does not match the authorization request",
+    });
+  }
+
+  // PKCE validation: verify code_verifier against stored code_challenge
+  if (!validatePKCE(code_verifier, codeData.code_challenge, codeData.code_challenge_method)) {
+    return res.status(400).json({
+      error: "invalid_grant",
+      error_description: "PKCE validation failed: code_verifier is invalid",
     });
   }
 
