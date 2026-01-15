@@ -1,0 +1,13 @@
+{
+  "recommendations": [
+    // Python development
+    "ms-python.python",
+    "ms-python.mypy-type-checker",
+    "ms-python.black-formatter",
+    "charliermarsh.ruff",
+    
+    // Environment and configuration
+    "mikestead.dotenv",
+    "redhat.vscode-yaml",
+  ]
+}
