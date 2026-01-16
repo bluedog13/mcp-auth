@@ -3,8 +3,10 @@
 This module provides middleware to fix OAuth metadata URL in WWW-Authenticate header.
 
 References:
-- RFC 6750: The WWW-Authenticate Response Header Field
+- RFC 6750: The OAuth 2.0 Authorization Framework: Bearer Token Usage
     https://datatracker.ietf.org/doc/html/rfc6750#section-3
+- RFC 9728: OAuth 2.0 Protected Resource Metadata
+    https://datatracker.ietf.org/doc/html/rfc9728/#name-www-authenticate-response
 """
 
 import os
