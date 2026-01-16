@@ -429,7 +429,17 @@ function showLoginForm(req, res, params, error = null) {
 }
 
 async function handleAuthorize(req, res, params) {
-  const { client_id: rawClientId, redirect_uri, response_type, state, scope, username, password, code_challenge, code_challenge_method } = params;
+  const { 
+    client_id: rawClientId, 
+    redirect_uri, 
+    response_type, 
+    state, 
+    scope, 
+    username, 
+    password, 
+    code_challenge, 
+    code_challenge_method 
+  } = params;
 
   try {
     if (!rawClientId) {
