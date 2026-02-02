@@ -1,0 +1,5 @@
+#echo Hello MCP
+
+#get_weather What is the weather in Dallas
+
+#get_posts Get me the post for user with id 1
