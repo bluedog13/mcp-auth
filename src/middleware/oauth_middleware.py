@@ -52,9 +52,6 @@ class OAuthMetadataFixMiddleware(BaseHTTPMiddleware):
             if "scope=" not in auth_header:
                 # Normalize scopes to space-separated format per RFC 6750
                 scope_list = [s for s in scopes.replace(",", " ").split() if s]
-                # Always include offline_access scope
-                if "offline_access" not in scope_list:
-                    scope_list.append("offline_access")
                 space_separated_scopes = " ".join(scope_list)
                 auth_header = f'{auth_header}, scope="{space_separated_scopes}"'
 

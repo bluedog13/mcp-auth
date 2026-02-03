@@ -37,9 +37,6 @@ async def oauth_protected_resource(_request: Request) -> JSONResponse:
         for scope in os.environ.get("SCOPES", "").split(",")
         if scope.strip()
     ]
-    if "offline_access" not in scopes:
-        scopes.append("offline_access")
-
     resource_server_url = os.environ.get("RESOURCE_SERVER_URL", "")
     discovery_url = os.environ.get("OIDC_DISCOVERY_URL", "")
     authorization_server = discovery_url

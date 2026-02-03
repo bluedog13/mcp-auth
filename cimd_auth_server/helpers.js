@@ -459,7 +459,7 @@ export async function handleAuthorize(req, res, params) {
         client_id: clientIdUrl,
         redirect_uri: String(redirect_uri),
         expires_at: expiresAt,
-        scope: scope || "openid",
+        scope: scope || "mcp:tools",
         subject: username,
         code_challenge: String(code_challenge),
       });

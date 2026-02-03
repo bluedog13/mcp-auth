@@ -199,7 +199,7 @@ app.post("/token", express.urlencoded({ extended: false }), (req, res) => {
   const accessToken = generateJwtToken({
     clientId: codeData.client_id,
     subject: codeData.subject || codeData.client_id,
-    scope: codeData.scope || "openid",
+    scope: codeData.scope || "mcp:tools",
     audience: process.env.TOKEN_AUDIENCE || "http://localhost:8000/mcp",
   });
 
