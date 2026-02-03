@@ -27,10 +27,12 @@ mcp_auth/
 │   └── middleware/
 │       └── oauth_middleware.py
 ├── dcr_auth_server/            # DCR OAuth Server (Node.js)
-│   ├── index.js
+│   ├── index.js                # Express app and endpoints
+│   ├── helpers.js              # JWT, PKCE, and auth helpers
 │   └── package.json
 └── cimd_auth_server/           # CIMD OAuth Server (Node.js)
-    ├── index.js
+    ├── index.js                # Express app and endpoints
+    ├── helpers.js              # JWT, PKCE, CIMD validation helpers
     └── package.json
 ```
 
@@ -109,9 +111,9 @@ Create a `.env` file with:
 
 ```env
 OIDC_DISCOVERY_URL=http://localhost:3001/.well-known/oauth-authorization-server
-RESOURCE_SERVER_URL=http://localhost:8000
-SCOPES=openid,profile,email
-ALLOWED_HOSTS=localhost,127.0.0.1
+RESOURCE_SERVER_URL=http://localhost:8000/mcp
+SCOPES=mcp:tools
+ALLOWED_HOSTS=localhost:8000
 ```
 
 ## OAuth Flow Diagram

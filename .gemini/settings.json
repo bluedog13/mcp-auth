@@ -1,3 +1,7 @@
 {
-  "mcpServers": {}
+    "mcpServers": {
+        "demo-mcp-local": {
+            "url": "http://localhost:8000/mcp"
+        }
+    }
 }
