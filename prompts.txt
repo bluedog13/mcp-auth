@@ -1,5 +1,6 @@
 #echo Hello MCP
 
 #get_weather What is the weather in Dallas
+#get_weather I need to head out to Dallas for a day.  Let me know if I should pack warm clothes
 
 #get_posts Get me the post for user with id 1

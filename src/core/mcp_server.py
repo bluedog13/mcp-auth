@@ -290,8 +290,6 @@ def get_tools_info() -> str:
     return (
         "\nAvailable Demo Tools:\n\n"
         "- echo(message): Echo back a message\n"
-        "- whoami(): Get authenticated user information\n"
-        "- server_info(): Get server configuration details\n"
         "- get_weather(city): Get current weather for a city by name\n"
         "- get_posts(user_id?): Get posts from JSONPlaceholder API\n"
     )
