@@ -8,6 +8,10 @@ A demo setup for testing OAuth 2.0 authentication flows with MCP servers, featur
 - **DCR Auth Server** - OAuth 2.0 server with Dynamic Client Registration support (Node.js)
 - **CIMD Auth Server** - OAuth 2.0 server implementing Client ID Metadata Document protocol (Node.js)
 
+## Documentation
+
+- [OAuth Flow Quick Reference](docs/flows.md) - Step-by-step flow diagrams for DCR and CIMD
+
 ## Project Structure
 
 ```_
@@ -30,10 +34,12 @@ mcp_auth/
 │   ├── index.js                # Express app and endpoints
 │   ├── helpers.js              # JWT, PKCE, and auth helpers
 │   └── package.json
-└── cimd_auth_server/           # CIMD OAuth Server (Node.js)
-    ├── index.js                # Express app and endpoints
-    ├── helpers.js              # JWT, PKCE, CIMD validation helpers
-    └── package.json
+├── cimd_auth_server/           # CIMD OAuth Server (Node.js)
+│   ├── index.js                # Express app and endpoints
+│   ├── helpers.js              # JWT, PKCE, CIMD validation helpers
+│   └── package.json
+└── docs/
+    └── flows.md                # OAuth flow quick reference
 ```
 
 ## Quick Start
@@ -100,8 +106,6 @@ python -m src.main
 | Tool | Description |
 |------|-------------|
 | `echo(message)` | Echo back a message |
-| `whoami()` | Get authenticated user information |
-| `server_info()` | Get server configuration details |
 | `get_weather(city)` | Get current weather for a city |
 | `get_posts(user_id?)` | Get posts from JSONPlaceholder API |
 
